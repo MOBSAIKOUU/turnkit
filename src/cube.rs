@@ -4,6 +4,7 @@ use std::{fmt, str::FromStr};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Move {
     face: u8,
+    first: usize,
     width: usize,
     amount: i8,
 }
@@ -32,33 +33,46 @@ impl Move {
     }
     pub fn valid(self, size: usize) -> bool {
         if b"MES".contains(&self.face) {
-            size % 2 == 1
+            size > 2
         } else {
-            self.width < size
+            self.width <= size
         }
     }
     pub fn affects_size(self, position: [i8; 3], size: usize) -> bool {
         let layer = position[self.axis()];
         let step = if size % 2 == 0 { 2 } else { 1 };
-        let limit = ((size - 1) * step / 2) as i8 - (self.width as i8 - 1) * step as i8;
+        let distance = if b"RDF".contains(&self.face) {
+            layer
+        } else {
+            -layer
+        };
+        let depth = 1 + (size as i8 - 1 - 2 * distance / step) / 2;
         match self.face {
             b'x' | b'y' | b'z' => true,
-            b'M' | b'E' | b'S' => layer == 0,
-            _ if b"RDF".contains(&self.face) => layer >= limit,
-            _ => layer <= -limit,
+            b'M' | b'E' | b'S' => {
+                if size % 2 == 1 {
+                    layer == 0
+                } else {
+                    depth > 1 && depth < size as i8
+                }
+            }
+            _ => (self.first..=self.width).contains(&(depth as usize)),
         }
     }
 }
 impl fmt::Display for Move {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        if self.width > 2 {
+        if self.first > 1 && self.first != self.width {
+            write!(f, "{}-", self.first)?;
+        }
+        if self.width > 2 || self.first > 1 {
             write!(f, "{}", self.width)?;
         }
         write!(
             f,
             "{}{}{}{}",
             self.face as char,
-            if self.width > 1 { "w" } else { "" },
+            if self.width > self.first { "w" } else { "" },
             if self.amount.abs() == 2 { "2" } else { "" },
             if self.amount < 0 { "'" } else { "" }
         )
@@ -95,12 +109,85 @@ impl FromStr for Algorithm {
     type Err = ParseError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let mut it = s.chars().enumerate().peekable();
+        let parsed = Self::sequence(&mut it, 0)?;
+        if let Some((i, _)) = it.next() {
+            return Err(ParseError(i));
+        }
+        Ok(parsed)
+    }
+}
+
+impl Algorithm {
+    fn sequence(
+        it: &mut std::iter::Peekable<std::iter::Enumerate<std::str::Chars<'_>>>,
+        depth: usize,
+    ) -> Result<Self, ParseError> {
+        const MAX_MOVES: usize = 10_000;
         let mut moves = vec![];
-        while let Some((i, c)) = it.next() {
+        while let Some(&(i, c)) = it.peek() {
+            if ")],:".contains(c) {
+                break;
+            }
+            it.next();
+            if c == '(' || c == '[' {
+                if depth >= 32 {
+                    return Err(ParseError(i));
+                }
+                let mut group = Self::sequence(it, depth + 1)?;
+                if group.0.is_empty() {
+                    return Err(ParseError(i));
+                }
+                if c == '[' {
+                    let Some((_, sep @ (',' | ':'))) = it.next() else {
+                        return Err(ParseError(i));
+                    };
+                    let right = Self::sequence(it, depth + 1)?;
+                    if right.0.is_empty() {
+                        return Err(ParseError(i));
+                    }
+                    let left_inverse = group.inverse();
+                    group.0.extend_from_slice(&right.0);
+                    group.0.extend(left_inverse.0);
+                    if sep == ',' {
+                        group.0.extend(right.inverse().0);
+                    }
+                }
+                let close = if c == '(' { ')' } else { ']' };
+                if it.next_if(|t| t.1 == close).is_none() {
+                    return Err(ParseError(i));
+                }
+                let mut times = None;
+                while let Some((_, digit)) = it.next_if(|t| t.1.is_ascii_digit()) {
+                    let next = times.unwrap_or(0) * 10 + digit.to_digit(10).unwrap() as usize;
+                    if next > MAX_MOVES {
+                        return Err(ParseError(i));
+                    }
+                    times = Some(next);
+                }
+                let times = times.unwrap_or(1);
+                if times == 0 || group.0.len() > (MAX_MOVES - moves.len()) / times {
+                    return Err(ParseError(i));
+                }
+                if it.next_if(|t| t.1 == '\'').is_some() {
+                    group = group.inverse()
+                }
+                for _ in 0..times {
+                    moves.extend_from_slice(&group.0)
+                }
+                continue;
+            }
             if c.is_whitespace() {
                 continue;
             }
-            let (prefix, c) = if ('2'..='6').contains(&c) {
+            let (start, c) = if ('1'..='7').contains(&c) && it.next_if(|x| x.1 == '-').is_some() {
+                (
+                    c.to_digit(10).unwrap() as usize,
+                    it.next().ok_or(ParseError(i))?.1,
+                )
+            } else {
+                (0, c)
+            };
+            let (prefix, c) = if ('2'..='7').contains(&c) {
                 (
                     c.to_digit(10).unwrap() as usize,
                     it.next().ok_or(ParseError(i))?.1,
@@ -113,10 +200,11 @@ impl FromStr for Algorithm {
             }
             let wide = "urfdlb".contains(c)
                 || ("URFDLB".contains(c) && it.next_if(|x| x.1 == 'w').is_some());
-            if prefix > 0 && (!wide || c.is_lowercase()) {
+            if (prefix > 0 && !"URFDLB".contains(c)) || (start > 0 && (!wide || prefix < start)) {
                 return Err(ParseError(i));
             }
-            let width = if wide { prefix.max(2) } else { 1 };
+            let width = if wide { prefix.max(2) } else { prefix.max(1) };
+            let first = if wide { start.max(1) } else { width };
             let face = if wide { c.to_ascii_uppercase() } else { c } as u8;
             let mut amount = if it.next_if(|x| x.1 == '2').is_some() {
                 2
@@ -126,8 +214,12 @@ impl FromStr for Algorithm {
             if it.next_if(|x| "'’′".contains(x.1)).is_some() {
                 amount = -amount
             }
+            if moves.len() >= MAX_MOVES {
+                return Err(ParseError(i));
+            }
             moves.push(Move {
                 face,
+                first,
                 width,
                 amount,
             });

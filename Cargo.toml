@@ -1,6 +1,8 @@
 [package]
 name = "turnkit"
-version = "0.2.0"
+version = "0.5.0"
+license = "MIT"
+repository = "https://github.com/MOBSAIKOUU/turnkit"
 edition = "2021"
 description = "Twisty puzzle simulation for cubes from 2x2 to 7x7 and five side events"
 include = ["src/**", "examples/**", "README.md", "Cargo.toml"]

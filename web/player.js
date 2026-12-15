@@ -1,11 +1,20 @@
 import { camera, dragView } from "./render/camera.js"
-import { Puzzle, parse, invert } from "./core.js"
+import { viewpoint, palette } from "./render/style.js"
+import { Puzzle, Algorithm, parse, invert, puzzleId } from "./core.js"
 import { createCube, drawCube, updateCube } from "./render/cube.js"
 import { drawSide } from "./render/side.js"
 export * from "./core.js"
 
 export class TurnkitPlayer extends HTMLElement {
-  static observedAttributes = ["alg", "setup", "puzzle", "autoplay"]
+  static observedAttributes = [
+    "alg",
+    "setup",
+    "puzzle",
+    "autoplay",
+    "stickering",
+    "lowercase",
+    "skewb",
+  ]
   #cube = new Puzzle()
   #model
   #viewFrame = 0
@@ -13,6 +22,47 @@ export class TurnkitPlayer extends HTMLElement {
   #turn
   #progress = 0
   #moves = []
+  #steps = []
+  #orientation = { up: "yellow", front: "blue" }
+  #highlight
+  get steps() {
+    return this.#steps.map((s) => ({ ...s }))
+  }
+  get orientation() {
+    return { ...this.#orientation }
+  }
+  set orientation(value) {
+    palette(value)
+    this.#orientation = { ...value }
+    this.#restyle()
+  }
+  setCamera(yaw, pitch) {
+    if (!Number.isFinite(yaw) || !Number.isFinite(pitch))
+      throw new RangeError("Invalid camera angles")
+    this.#drag = null
+    this.#camera = camera(yaw, pitch)
+    this.#view()
+  }
+  highlight(options) {
+    this.#highlight = options
+    this.#restyle()
+  }
+  #restyle() {
+    if (this.#model) {
+      this.#model.palette = palette(this.#orientation)
+      this.#model.highlight = this.#highlight
+      this.#model.stickering = this.getAttribute("stickering") ?? "FULL"
+      if (this.#canvas.width)
+        updateCube(this.#model, this.#cube, this.#canvas.width)
+    }
+    this.#view()
+  }
+  get #notation() {
+    return {
+      lowercase: this.getAttribute("lowercase"),
+      skewb: this.getAttribute("skewb"),
+    }
+  }
   #setup = ""
   #index = 0
   #frame = 0
@@ -110,23 +160,12 @@ export class TurnkitPlayer extends HTMLElement {
         this.#camera,
         this.#turn,
         this.#progress,
+        this.#highlight,
       )
   }
   resetView() {
-    const [yaw, pitch] = {
-      pyram: [-41, -23],
-      clock: [16, -6],
-      minx: [0, -23],
-      skewb: [24, -16],
-      222: [29, -28],
-      444: [27, -37],
-      555: [27, -37],
-      666: [-30, -19],
-      777: [-29, -18],
-      sq1: [-110, -16],
-    }[this.#cube.id] ?? [-34, -28]
     this.#drag = null
-    this.#camera = camera(yaw, pitch)
+    this.#camera = viewpoint(this.#cube.id)
     this.#view()
   }
   connectedCallback() {
@@ -140,12 +179,13 @@ export class TurnkitPlayer extends HTMLElement {
     cancelAnimationFrame(this.#viewFrame)
     this.#viewFrame = 0
   }
-  attributeChangedCallback() {
+  attributeChangedCallback(name) {
+    if (name === "stickering") return this.#restyle()
     if (this.isConnected) this.#load()
   }
   #load() {
     try {
-      const id = this.getAttribute("puzzle") ?? "333"
+      const id = puzzleId(this.getAttribute("puzzle") ?? "333")
       if (id !== this.#cube.id || (this.#cube.size && !this.#model)) {
         const puzzle = new Puzzle(id)
         this.#stop()
@@ -154,7 +194,13 @@ export class TurnkitPlayer extends HTMLElement {
         this.#moves = []
         this.#index = 0
         this.#setup = ""
-        this.#model = puzzle.size ? createCube(puzzle.size) : null
+        this.#model = puzzle.size
+          ? createCube(puzzle.size, {
+              orientation: this.#orientation,
+              highlight: this.#highlight,
+              stickering: this.getAttribute("stickering") ?? "FULL",
+            })
+          : null
         this.resetView()
       }
       this.load(
@@ -182,12 +228,16 @@ export class TurnkitPlayer extends HTMLElement {
   }
   load(alg, setup = "") {
     const id = this.#cube.id
-    const moves = parse(alg, id)
+    const parsed = new Algorithm(alg, id, this.#notation)
+    const input = setup === "inverse" ? parsed.inverse() : setup
     const initial =
-      setup === "inverse" ? invert(alg, id) : parse(setup, id).join(" ")
-    if (id === "sq1") new Puzzle(id).apply(initial).apply(alg)
+      setup === "inverse"
+        ? input
+        : parse(input, id, { ...this.#notation, phase: "setup" }).join(" ")
+    if (id === "sq1") new Puzzle(id).apply(input, { phase: "setup" }).apply(alg)
     this.#setup = initial
-    this.#moves = moves
+    this.#moves = parsed.moves
+    this.#steps = parsed.steps
     this.reset()
   }
   #draw(turn, progress = 0) {
@@ -225,6 +275,7 @@ export class TurnkitPlayer extends HTMLElement {
     this.#update()
   }
   reset() {
+    this.resetView()
     this.seek(0)
   }
   play() {
@@ -237,7 +288,8 @@ export class TurnkitPlayer extends HTMLElement {
     this.#animate(direction < 0 ? -1 : 1, false)
   }
   apply(alg) {
-    const extra = parse(alg, this.#cube.id)
+    const parsed = new Algorithm(alg, this.#cube.id, this.#notation)
+    const extra = parsed.moves
     if (this.#cube.id === "sq1")
       new Puzzle("sq1")
         .apply(this.#setup)
@@ -245,6 +297,7 @@ export class TurnkitPlayer extends HTMLElement {
         .apply(alg)
     if (!extra.length) return
     this.#moves = this.#moves.slice(0, this.index).concat(extra)
+    this.#steps = this.#steps.slice(0, this.index).concat(parsed.steps)
     this.#stop()
     this.play()
   }

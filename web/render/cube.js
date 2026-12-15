@@ -1,28 +1,4 @@
-// Colors indexed by axis and sign (+X, -X, +Y, -Y, +Z, -Z).
-const standard = [
-  "#fa2541",
-  "#ff7414",
-  "#fcfdff",
-  "#fff324",
-  "#0876f7",
-  "#00d577",
-]
-const whiteTop = [
-  "#ff780d",
-  "#fa3037",
-  "#ffed05",
-  "#fbfcff",
-  "#215efb",
-  "#00bb62",
-]
-const pocket = [
-  "#f82b31",
-  "#ff8900",
-  "#00c662",
-  "#0065dc",
-  "#fcfcff",
-  "#ffeb17",
-]
+import { palette, stickerStyle } from "./style.js"
 
 // Outer-to-inner width ratios estimated from the face rows in the references.
 // Keep the overall side length unchanged for the player's camera and rotation pivot.
@@ -61,21 +37,29 @@ function rounding(size, u, v) {
 
 // The six textures use increasing world axes (Y/Z, Z/X, X/Y).
 // A sticker's shape depends on its slot, even after a color change.
-export function createCube(size) {
+export function createCube(size, options = {}) {
   const layout = layerLayout(size)
-  const palette =
-    size === 2 ? pocket : size === 4 || size === 5 ? whiteTop : standard
+  const colorsByFace = palette(options.orientation)
   const textures = Array.from({ length: 6 }, () =>
     document.createElement("canvas"),
   )
-  const colors = new Uint8Array(6 * size * size)
+  const colors = new Array(6 * size * size)
   const edges = [0]
   for (let i = 0; i < size; i++) {
     const coord = ((2 * i) / (size - 1) - 1) * layout.extent
     edges.push(edges[i] + layout.scale(Math.round(coord)) / size)
   }
   edges[size] = 1
-  return { size, layout, palette, textures, edges, colors }
+  return {
+    size,
+    layout,
+    palette: colorsByFace,
+    textures,
+    edges,
+    colors,
+    stickering: options.stickering,
+    highlight: options.highlight,
+  }
 }
 
 function paintSlot(model, face, x, y, color) {
@@ -94,6 +78,7 @@ function paintSlot(model, face, x, y, color) {
   ctx.setTransform(w / 100, 0, 0, h / 100, px(x), px(y))
   ctx.fillStyle = size === 3 ? "#131316" : "#737a86"
   ctx.fillRect(0, 0, 100, 100)
+  if (color === null) return
   ctx.beginPath()
   ctx.roundRect(gap, gap, 100 - 2 * gap, 100 - 2 * gap, radii)
   ctx.fillStyle = color
@@ -110,7 +95,8 @@ function paintSlot(model, face, x, y, color) {
 
 // Only called after logical moves, seeks, and resolution changes.
 export function updateCube(model, cube, resolution) {
-  const { size, layout, textures, colors, palette } = model
+  const { size, layout, textures, colors } = model
+  const style = stickerStyle(cube, model)
   const pixels = Math.min(768, Math.max(320, Math.round(resolution * 0.8)))
   if (textures[0].width !== pixels) {
     for (const tex of textures) tex.width = tex.height = pixels
@@ -130,9 +116,9 @@ export function updateCube(model, cube, resolution) {
       const x = slot(data[base + ((axis + 1) % 3)])
       const y = slot(data[base + ((axis + 2) % 3)])
       const index = (face * size + y) * size + x
-      const color = 2 * local + Number(k === 0)
+      const color = style(i, 2 * local + Number(k === 0), face)
       if (colors[index] !== color) {
-        paintSlot(model, face, x, y, palette[color])
+        paintSlot(model, face, x, y, color)
         colors[index] = color
       }
     }

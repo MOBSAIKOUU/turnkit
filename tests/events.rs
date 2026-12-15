@@ -13,7 +13,7 @@ fn sizes() {
         assert_eq!(c, Cube::new(n).unwrap());
         c.execute("x y z").unwrap();
         assert!(c.is_solved());
-        if n % 2 == 0 {
+        if n == 2 {
             assert!(c.execute("M").is_err())
         }
     }
@@ -26,9 +26,9 @@ fn center(p: &Panel) -> [i32; 3] {
 #[test]
 fn rigid_moves_permute_slots() {
     for (e, alg) in [
-        (Skewb, "R L B U"),
-        (Pyraminx, "U R B L u r b l"),
-        (Megaminx, "R++ D-- U F R L D B"),
+        (Skewb, "R L B U F r l b UFR ULF URB x y z"),
+        (Pyraminx, "U R B L u r b l Dw y"),
+        (Megaminx, "R++ D-- U F R L D B Br Bl Dfr Dbr x y z"),
     ] {
         let mut puzzle = Puzzle::new(e);
         let mut slots: Vec<_> = puzzle.panels().iter().map(center).collect();
@@ -45,7 +45,7 @@ fn rigid_moves_permute_slots() {
 #[test]
 fn inverse() {
     for (e, alg) in [
-        (Skewb, "R U' L B"),
+        (Skewb, "R U' L B S x y H"),
         (Pyraminx, "U R B' l"),
         (Megaminx, "R++ D-- U F R"),
         (Square1, "(1,0) / (3,0) /"),

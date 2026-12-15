@@ -5,11 +5,11 @@ function circle(ctx, x, y, r, fill) {
   ctx.arc(x, y, r, 0, Math.PI * 2)
   ctx.fill()
 }
-function dial(ctx, x, y, value, dark) {
+function dial(ctx, x, y, value, dark, color) {
   ctx.save()
   ctx.translate(x, y)
   const ink = dark ? "#39393b" : "#efeff2"
-  const face = dark ? "#fdfdfd" : "#303036"
+  const face = color ?? (dark ? "#fdfdfd" : "#303036")
   circle(ctx, 0, 0, 0.217, ink)
   circle(ctx, 0, 0, 0.155, face)
   ctx.fillStyle = face
@@ -38,7 +38,7 @@ function dial(ctx, x, y, value, dark) {
   ctx.restore()
 }
 
-export function drawClock(ctx, puzzle, move, t, [x, y, z]) {
+export function drawClock(ctx, puzzle, move, t, [x, y, z], highlight) {
   const before = puzzle.pieces
   const after = move ? puzzle.preview(move) : before
   const angle = Math.PI * (before[0] + (move === "y2" ? t : 0))
@@ -95,13 +95,18 @@ export function drawClock(ctx, puzzle, move, t, [x, y, z]) {
       b = after[offset + i]
     const delta =
       a === b ? 0 : sign * amount * (back === Boolean(before[0]) ? 1 : -1)
+    const selected = highlight?.pieces?.includes("dial" + (offset - 2 + i))
+    if (selected && highlight.hide) continue
+    if (!selected && highlight?.dimOthers) ctx.globalAlpha = 0.25
     dial(
       ctx,
       ((i % 3) - 1) * 0.445,
       (Math.floor(i / 3) - 1) * 0.445,
       a + t * delta,
       dark,
+      selected ? highlight.color : undefined,
     )
+    ctx.globalAlpha = 1
   }
   const pins = move.match(/^(UL|UR|DL|DR|ALL|U|D|L|R)/)?.[1]
   const mask =

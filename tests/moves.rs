@@ -22,6 +22,28 @@ fn identities() {
     }
 }
 #[test]
+fn native_groups_and_slices() {
+    for (input, turns) in [
+        ("[R,U]2", "R U R' U' R U R' U'"),
+        ("[F: (R U)2]", "F R U R U F'"),
+        ("(R U)'", "U' R'"),
+        ("2R", "Rw R'"),
+        ("2-3Rw", "3Rw R'"),
+        ("M", "3Lw L'"),
+        ("4Rw", "x"),
+    ] {
+        let mut cube = Cube::new(4).unwrap();
+        let mut other = cube.clone();
+        cube.execute(input).unwrap();
+        other.execute(turns).unwrap();
+        assert_eq!(cube, other);
+    }
+    for bad in ["[R,]", "[R,U", "(R)10001", "((R)5000)3", "3-2Rw"] {
+        assert!(bad.parse::<Algorithm>().is_err())
+    }
+}
+
+#[test]
 fn directions() {
     for (m, expected) in [("R", [1, -1, -1]), ("U", [-1, -1, 1]), ("F", [1, 1, 1])] {
         let mut cube = Cube::default();

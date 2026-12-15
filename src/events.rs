@@ -23,35 +23,58 @@ fn pair(s: &str) -> Option<(i8, i8)> {
 fn rotation(event: Event, s: &str) -> Option<(Point, f32, f32)> {
     let dir = if s.ends_with('\'') { -1. } else { 1. };
     let base = s.strip_suffix('\'').unwrap_or(s);
-    let angle = dir * 2. * PI / 3.;
+    let (base, count) = if let Some(name) = base.strip_suffix('2') {
+        (name, 2.)
+    } else if let Some(name) = base.strip_suffix('3') {
+        (name, 3.)
+    } else {
+        (base, 1.)
+    };
+    let angle = dir * count * 2. * PI / 3.;
     match event {
-        Pyraminx | Skewb => {
+        Pyraminx => {
+            if base == "y" {
+                return Some((tetra()[0], angle, -2.));
+            }
+            // Wide down turns exclude only the upper tip.
+            if base == "Dw" {
+                return Some(([0., 1., 0.], angle, -0.55));
+            }
             if base.len() != 1 {
                 return None;
             }
             let i = "ULRB".find(&base.to_uppercase())?;
-            if event == Pyraminx {
-                Some((
-                    tetra()[i],
-                    angle,
-                    if base == "ULRB".get(i..i + 1)? {
-                        0.1
-                    } else {
-                        0.55
-                    },
-                ))
-            } else {
-                if base != base.to_uppercase() {
-                    return None;
+            Some((
+                tetra()[i],
+                angle,
+                if base == "ULRB".get(i..i + 1)? {
+                    0.1
+                } else {
+                    0.55
+                },
+            ))
+        }
+        Skewb => {
+            let axis = match base {
+                "x" => [1., 0., 0.],
+                "y" => [0., -1., 0.],
+                "z" => [0., 0., 1.],
+                _ => {
+                    let v = match base {
+                        "U" => [-1., -1., -1.],
+                        "UFR" => [1., -1., 1.],
+                        "URB" => [1., -1., -1.],
+                        "ULF" => [-1., -1., 1.],
+                        "F" | "f" => [1., 1., 1.],
+                        "R" | "r" => [1., 1., -1.],
+                        "L" | "l" => [-1., 1., 1.],
+                        "B" | "b" => [-1., 1., -1.],
+                        _ => return None,
+                    };
+                    return Some((scale(v, 1. / 3_f32.sqrt()), angle, 0.));
                 }
-                let v = [
-                    [-1., -1., -1.],
-                    [-1., 1., 1.],
-                    [1., 1., -1.],
-                    [-1., 1., -1.],
-                ][i];
-                Some((scale(v, 1. / 3_f32.sqrt()), angle, 0.))
-            }
+            };
+            Some((axis, dir * count * PI / 2., -2.))
         }
         Megaminx => {
             let ns = normals();
@@ -66,19 +89,30 @@ fn rotation(event: Event, s: &str) -> Option<(Point, f32, f32)> {
                     },
                     -0.62,
                 )),
-                _ => Some((
-                    ns[match base {
+                _ => {
+                    let face = match base {
+                        "y" => return Some((ns[0], step * dir * count, -2.)),
+                        "x" => return Some(([1., 0., 0.], PI * dir * count, -2.)),
+                        "z" => {
+                            let v = add(ns[0], ns[1]);
+                            return Some((scale(v, 1. / dot(v, v).sqrt()), PI * dir * count, -2.));
+                        }
                         "U" => 0,
-                        "R" => 2,
                         "F" => 1,
+                        "R" => 2,
+                        "Br" | "BR" => 3,
+                        "Bl" | "BL" => 4,
                         "L" => 5,
                         "D" => 6,
                         "B" => 7,
+                        "Dbl" | "DBL" => 8,
+                        "Dfl" | "DFL" | "DL" => 9,
+                        "Dfr" | "DFR" | "DR" => 10,
+                        "Dbr" | "DBR" => 11,
                         _ => return None,
-                    }],
-                    step * dir,
-                    0.62,
-                )),
+                    };
+                    Some((ns[face], step * dir * count, 0.62))
+                }
             }
         }
         Square1 if s == "/" => Some((cut(), PI, 0.)),
@@ -99,7 +133,14 @@ impl Event {
         if !text.is_ascii() {
             return Err(ParseError(0));
         }
-        let moves: Vec<_> = text.split_whitespace().map(String::from).collect();
+        let mut moves = Vec::<String>::new();
+        for token in text.split_whitespace() {
+            match (self, token) {
+                (Skewb, "S" | "H'") => moves.extend(["F'", "L", "F", "L'"].map(String::from)),
+                (Skewb, "H" | "S'") => moves.extend(["L", "F'", "L'", "F"].map(String::from)),
+                _ => moves.push(token.to_owned()),
+            }
+        }
         for (i, m) in moves.iter().enumerate() {
             let valid = match self {
                 Event::Clock => Clock::default().execute(m).is_ok(),
@@ -119,7 +160,7 @@ impl Event {
         for m in self.parse(input)?.into_iter().rev() {
             let inv = if let Some((a, b)) = pair(&m) {
                 format!("({},{})", -a, -b)
-            } else if m == "/" || m == "y2" {
+            } else if m == "/" || (self == Event::Clock && m == "y2") {
                 m
             } else if m.ends_with('+') {
                 m.replace('+', "-")

@@ -15,27 +15,24 @@ const colors = [
   "#ffe9b9",
 ]
 const palettes = {
-  sq1: ["#0070de", "#00bc65", "#39383f", "#fafbff", "#ff8515", "#ff726a"],
   minx: [
-    "#ff6996",
+    "#fc3445",
     "#fc8abb",
     "#7f52e5",
-    "#fff500",
-    "#fefefe",
+    "#ffe923",
+    "#fcfcff",
+    "#1576ff",
+    "#ff8516",
     "#353537",
-    "#ff6800",
-    "#1551ec",
     "#04c8f5",
-    "#a5a7b5",
+    "#9299a9",
     "#75ed04",
     "#00b576",
   ],
-  skewb: ["#eb262c", "#ff7612", "#0971d7", "#00b774", "#fafbfd", "#ffea00"],
-  pyram: ["#f72d2a", "#ff7414", "#ffdf02", "#fff", "#046acd", "#00b750"],
 }
 
 // Compact panel stream: palette index, vertex count, normal, xyz triples.
-function project(data, [a, b, c], original) {
+export function project(data, [a, b, c], original) {
   function view(i) {
     const x = data[i],
       y = data[i + 1],
@@ -169,14 +166,30 @@ function cap(ctx, points, id, slot) {
   })
   ctx.closePath()
 }
-export function drawSide(canvas, puzzle, basis, move = "", progress = 0) {
+export function panelColor(id, index, slot, highlight) {
+  const selected = highlight?.pieces?.includes("panel" + slot)
+  if (selected && highlight.hide) return null
+  return selected && highlight.color
+    ? highlight.color
+    : !selected && highlight?.dimOthers
+      ? "#727989"
+      : (palettes[id] ?? colors)[index]
+}
+export function drawSide(
+  canvas,
+  puzzle,
+  basis,
+  move = "",
+  progress = 0,
+  highlight,
+) {
   const ctx = canvas.getContext("2d")
   ctx.resetTransform()
   ctx.clearRect(0, 0, canvas.width, canvas.height)
   ctx.translate(canvas.width / 2, canvas.height / 2)
   ctx.scale(canvas.width / 2, canvas.width / 2)
   if (puzzle.id === "clock") {
-    drawClock(ctx, puzzle, move, progress, basis)
+    drawClock(ctx, puzzle, move, progress, basis, highlight)
     return
   }
   const data = puzzle.preview(move, progress)
@@ -211,7 +224,9 @@ export function drawSide(canvas, puzzle, basis, move = "", progress = 0) {
   for (const { points, index, normal, slot } of panels) {
     if (normal[2] <= 0.0001) continue
     cap(ctx, points, puzzle.id, slot)
-    ctx.fillStyle = (palettes[puzzle.id] ?? colors)[index]
+    const color = panelColor(puzzle.id, index, slot, highlight)
+    if (!color) continue
+    ctx.fillStyle = color
     ctx.fill()
     const shade = Math.max(0, 0.08 + 0.09 * normal[1] + 0.06 * normal[0])
     ctx.fillStyle =
