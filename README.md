@@ -125,6 +125,12 @@ The demo uses static WebP previews in `demo/snapshots/`. It requests images as c
 | packages/ | Local npm archives |
 | examples/ | Native Rust examples |
 
+## Deploy the preview
+
+Run `npm run build` with Node.js and serve `dist/` at the site root. Vercel reads the build command and output directory from `vercel.json`. The preview uses the compiled `web/turnkit.wasm` in Git, so the host needs no Rust toolchain.
+
+After changing the Rust engine, run `npm run build:wasm` and commit the updated `web/turnkit.wasm` alongside the source changes.
+
 ## Development
 
 Run `npm run benchmark` to measure four turns each on 7×7, 3×3 and Megaminx in headless Chromium. Use `npm run benchmark -- 777 sq1 clock` to select puzzles. Compare frame intervals and main-thread time on the same machine. These measurements include browser scheduling overhead.
@@ -137,6 +143,7 @@ With Rust, Cargo, Node.js and npm installed, run the following in the source che
 rustup target add wasm32-unknown-unknown
 cargo test
 cargo run --example case
+npm run build:wasm
 npm run build
 npm test
 npm ci
@@ -145,7 +152,7 @@ npm run test:browser
 npm run archive
 ```
 
-On this Windows checkout, run `. ./scripts/local-rust.ps1` in PowerShell to select the workspace-local Rust installation for the current shell. Use `cargo +stable-gnu test` and `cargo +stable-gnu run --example case` for native checks. Use the default toolchain for `npm run build`.
+On this Windows checkout, run `. ./scripts/local-rust.ps1` in PowerShell to select the workspace-local Rust installation for the current shell. Use `cargo +stable-gnu test` and `cargo +stable-gnu run --example case` for native checks. Use the default toolchain for `npm run build:wasm`.
 
 ## Credits
 

@@ -21,7 +21,8 @@
     "start": "node scripts/server.js",
     "test": "node --test tests/core.test.js",
     "test:browser": "node tests/browser.test.js",
-    "build": "cargo build --release --target wasm32-unknown-unknown && node scripts/build.js"
+    "build": "node scripts/build-site.js",
+    "build:wasm": "cargo build --release --target wasm32-unknown-unknown && node scripts/build.js"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
