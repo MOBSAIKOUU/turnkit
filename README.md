@@ -146,3 +146,7 @@ npm run archive
 ```
 
 On this Windows checkout, run `. ./scripts/local-rust.ps1` in PowerShell to select the workspace-local Rust installation for the current shell. Use `cargo +stable-gnu test` and `cargo +stable-gnu run --example case` for native checks. Use the default toolchain for `npm run build`.
+
+## Credits
+
+Astra 6.3 built the Rust library for 3D WCA puzzle previews from scratch.
