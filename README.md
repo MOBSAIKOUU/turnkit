@@ -1,4 +1,4 @@
-# Turnkit 0.2
+# Turnkit
 
 An independent twisty puzzle simulator for Rust and a browser player built on the same engine. The web package includes the compiled WebAssembly module. It runs without a Rust installation, build step, framework, or external service.
 
