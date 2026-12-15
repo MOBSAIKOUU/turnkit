@@ -1,0 +1,15 @@
+[package]
+name = "turnkit"
+version = "0.2.0"
+edition = "2021"
+description = "Twisty puzzle simulation for cubes from 2x2 to 7x7 and five side events"
+include = ["src/**", "examples/**", "README.md", "Cargo.toml"]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

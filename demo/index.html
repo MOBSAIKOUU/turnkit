@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Turnkit · Puzzle library</title>
+    <link rel="icon" type="image/svg+xml" href="./turnkit.svg" />
+    <link
+      rel="preload"
+      href="./fonts/InterVariable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./demo.js"></script>
+    <script type="module" src="./icons.js"></script>
+  </head>
+  <body>
+    <header class="row">
+      <strong class="brand">
+        <img src="./turnkit.svg" width="32" height="32" alt="" />
+        turnkit
+      </strong>
+      <a href="#install" class="install-link">Install</a>
+      <button id="docs" data-icon="book" aria-label="Guide" title="Guide"><span>Guide</span></button>
+      <button id="sound" aria-label="Icon sounds" aria-pressed="true" hidden></button>
+      <button
+        id="theme"
+        aria-label="Toggle dark mode"
+        aria-pressed="false"
+      ></button>
+    </header>
+    <main>
+      <div class="intro row">
+        <div>
+          <h1>Puzzle library</h1>
+          <p>Choose a puzzle to explore moves and algorithms.</p>
+        </div>
+        <div id="filters" role="group" aria-label="Filter puzzles">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="cube" aria-pressed="false">Cubes</button>
+          <button data-filter="side" aria-pressed="false">Side events</button>
+        </div>
+      </div>
+      <div id="gallery"></div>
+      <section id="install" aria-labelledby="install-title">
+        <div class="row intro">
+          <div>
+            <h2 id="install-title">Add Turnkit to your site</h2>
+            <p>Embed an interactive puzzle with npm or plain HTML.</p>
+          </div>
+          <div id="methods" role="group" aria-label="Integration method">
+            <button aria-controls="npm-steps" aria-pressed="true">npm</button>
+            <button aria-controls="html-steps" aria-pressed="false">Plain HTML</button>
+          </div>
+        </div>
+        <div class="instructions">
+          <div id="npm-steps">
+            <h3>1. Install the package</h3>
+            <p>Run this in your project folder.</p>
+            <div class="example">
+              <button data-copy="command" aria-live="polite">Copy</button>
+              <pre id="command">npm install @mobsaiko123/turnkit</pre>
+            </div>
+            <h3>2. Add the player</h3>
+            <p>Paste this into your app’s browser entry file. Your bundler needs to serve the included WebAssembly file.</p>
+            <div class="example">
+              <button data-copy="javascript" aria-live="polite">Copy</button>
+              <pre id="javascript">import { TurnkitPlayer } from "@mobsaiko123/turnkit"
+
+const player = new TurnkitPlayer()
+document.body.append(player)
+player.load("R U R' U R U2 R'", "inverse")</pre>
+            </div>
+          </div>
+          <div id="html-steps" hidden>
+            <h3>1. Download the player</h3>
+            <p><a href="./turnkit.zip" download>Download Turnkit (.zip)</a> and place the extracted <code>turnkit</code> folder beside your HTML file.</p>
+            <h3>2. Paste this into your page</h3>
+            <p>Put the snippet inside the page body and serve your site over HTTP or HTTPS.</p>
+            <div class="example">
+              <button data-copy="html-code" aria-live="polite">Copy</button>
+              <pre id="html-code">&lt;script type="module" src="./turnkit/player.js"&gt;&lt;/script&gt;
+&lt;turnkit-player puzzle="333"
+  alg="R U R' U R U2 R'"
+  setup="inverse"&gt;&lt;/turnkit-player&gt;</pre>
+            </div>
+          </div>
+          <p>Press <b>Play</b> to solve the 3×3 example. For a different puzzle, open a card above and choose <b>Embed</b>.</p>
+        </div>
+      </section>
+    </main>
+    <dialog id="sim" aria-labelledby="title">
+      <div class="row bar">
+        <h2 id="title"></h2>
+        <button id="embed" data-icon="code">Embed</button>
+        <button
+          id="dismiss"
+          aria-label="Close simulator"
+          data-icon="close"
+          autofocus
+        ></button>
+      </div>
+      <div class="stage">
+        <p id="status" role="status"></p>
+        <button
+          id="home"
+          title="Reset view"
+          aria-label="Reset view"
+          data-icon="view"
+        ></button>
+      </div>
+      <div class="controls">
+        <input
+          type="range"
+          id="timeline"
+          min="0"
+          max="7"
+          value="0"
+          aria-label="Move position"
+        />
+        <div class="row playback">
+          <output id="counter"></output>
+          <button
+            id="prev"
+            data-icon="prev"
+            aria-label="Previous move"
+          ></button>
+          <button id="play" class="primary" aria-label="Play"></button>
+          <button id="next" data-icon="next" aria-label="Next move"></button>
+          <button
+            id="first"
+            data-icon="reset"
+            aria-label="Restart algorithm"
+            title="Restart algorithm"
+          ></button>
+        </div>
+        <div class="row">
+          <label for="alg">Algorithm</label>
+          <select id="preset" aria-label="Preset"></select>
+        </div>
+        <textarea
+          id="alg"
+          rows="2"
+          spellcheck="false"
+          placeholder="Enter moves"
+        ></textarea>
+        <div id="error" role="alert"></div>
+        <details id="more">
+          <summary>Options and manual turns</summary>
+          <div class="row">
+            <label for="speed">Speed</label>
+            <select id="speed">
+              <option>0.5×</option>
+              <option selected>1×</option>
+              <option>1.5×</option>
+              <option>2×</option>
+            </select>
+            <button id="invert" data-icon="swap">Invert</button>
+          </div>
+          <label class="check"
+            ><input id="setup" type="checkbox" />Start from inverse case</label
+          >
+          <p id="notation"></p>
+          <div class="row">
+            <h3>Manual turns</h3>
+            <button id="clear">Clear</button>
+          </div>
+          <div id="keys"></div>
+        </details>
+      </div>
+    </dialog>
+    <dialog id="info" aria-labelledby="infoTitle">
+      <div class="row">
+        <h2 id="infoTitle"></h2>
+        <button id="close" aria-label="Close" data-icon="close"></button>
+      </div>
+      <div id="help">
+        <p>
+          Choose a card, then drag the puzzle to look around. Play the example
+          or use the arrows to step through it. Drag the progress bar to jump to
+          a move.
+        </p>
+        <p>
+          Choose a preset or type your own algorithm. Open
+          <b>Options and manual turns</b> for notation, speed and individual
+          moves.
+        </p>
+        <p>
+          Inverse setup makes the algorithm finish solved. A manual turn
+          replaces any remaining moves. Clear returns the puzzle to its solved
+          state.
+        </p>
+        <p>
+          Use <b>Embed</b> in the simulator to copy a player for your website.
+        </p>
+      </div>
+      <div id="snippet">
+        <p>
+          <a href="./turnkit.zip" download>Download Turnkit (.zip)</a> and place
+          the extracted <code>turnkit</code> folder beside your HTML file.
+          Paste this into the page and serve it over HTTP or HTTPS.
+        </p>
+        <pre id="embed-code"></pre>
+        <button id="copy" class="primary" data-copy="embed-code" aria-live="polite">Copy code</button>
+      </div>
+    </dialog>
+  </body>
+</html>

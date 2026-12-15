@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Turnkit</title>
+  <path fill="#476fe5" d="M8 9V7a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2h-3V7a3 3 0 0 0-3-3h-4a3 3 0 0 0-3 3v2Z"/>
+  <path fill="#285bef" d="M0 16a8 8 0 0 1 8-8h7v6a4 4 0 0 1-4 4H0Z"/>
+  <path fill="#fa592f" d="M17 8h7a8 8 0 0 1 8 8v2H21a4 4 0 0 1-4-4Z"/>
+  <path fill="#04aabe" d="M0 20h11a4 4 0 0 1 4 4v7H5a5 5 0 0 1-5-5Z"/>
+  <path fill="#ffb51b" d="M17 24a4 4 0 0 1 4-4h11v6a5 5 0 0 1-5 5H17Z"/>
+</svg>

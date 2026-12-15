@@ -1,0 +1,31 @@
+{
+  "name": "@mobsaiko123/turnkit",
+  "description": "Interactive twisty puzzle simulation and algorithm playback powered by Rust and WebAssembly",
+  "publishConfig": {
+    "access": "public"
+  },
+  "version": "0.2.0",
+  "type": "module",
+  "exports": {
+    ".": "./web/player.js",
+    "./core": "./web/core.js"
+  },
+  "files": [
+    "web"
+  ],
+  "scripts": {
+    "build:icons": "node scripts/build-icons.js",
+    "benchmark": "node scripts/benchmark.js",
+    "snapshots": "node scripts/snapshots.js",
+    "archive": "npm pack --pack-destination packages",
+    "start": "node scripts/server.js",
+    "test": "node --test tests/core.test.js",
+    "test:browser": "node tests/browser.test.js",
+    "build": "cargo build --release --target wasm32-unknown-unknown && node scripts/build.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jiggicons": "^0.1.3",
+    "playwright": "1.65.2"
+  }
+}
